@@ -88,6 +88,12 @@
       border-color: var(--accent);
     }
 
+    .btn-analyze[aria-pressed="true"] {
+      background: #c85a32;
+      border-color: #c85a32;
+      color: #fff;
+    }
+
     .custom-n-wrap {
       display: inline-flex;
       align-items: center;
@@ -109,6 +115,20 @@
       text-align: center;
     }
 
+    .canvas-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0 4px;
+    }
+
+    .toolbar-hint {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
     svg {
       display: block;
       width: 100%;
@@ -122,8 +142,7 @@
     }
 
     .chord-group:hover .chord-line {
-      stroke: var(--highlight);
-      stroke-width: 2.6;
+      stroke-width: 2.8;
       opacity: 1;
     }
 
@@ -177,6 +196,125 @@
     .path-actions button {
       padding: 5px 10px;
       font-size: 14px;
+    }
+
+    .analysis-panel {
+      margin: 14px 0 18px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #fafcfb;
+      border: 1px solid #d7e3e0;
+    }
+
+    .analysis-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .analysis-header h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .analysis-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .summary-item {
+      background: #fff;
+      border: 1px solid #e2ecea;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .summary-item strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 21px;
+      color: var(--ink);
+    }
+
+    .cycle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .cycle-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #e2ecea;
+      background: #fff;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+    }
+
+    .cycle-item:hover {
+      border-color: var(--accent);
+      background: #f5f9f8;
+    }
+
+    .cycle-item.focused {
+      border-width: 2px;
+      border-color: var(--ink);
+      background: #f3f7f6;
+    }
+
+    .cycle-item.dimmed {
+      opacity: 0.52;
+    }
+
+    .cycle-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .cycle-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .cycle-meta {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .cycle-seq {
+      font-size: 14px;
+      color: var(--ink);
+      line-height: 1.5;
+      word-break: break-word;
     }
 
     input[type="range"] {
@@ -240,6 +378,11 @@
         </label>
       </div>
 
+      <div class="canvas-toolbar">
+        <button type="button" id="analyzeBtn" class="btn-analyze" aria-pressed="false">分析獨立循環</button>
+        <span id="toolbarHint" class="toolbar-hint">點擊弦線可查看單條路徑，或按「分析獨立循環」以顏色區分各組循環</span>
+      </div>
+
       <svg id="drawing" viewBox="0 0 360 360" role="img" aria-label="圓周弦線排列"></svg>
 
       <div id="pathBanner" class="path-banner" aria-live="polite">
@@ -249,6 +392,19 @@
           <button type="button" id="nextStep">下一條</button>
           <button type="button" id="clearSelect">清除</button>
         </div>
+      </div>
+
+      <div id="analysisPanel" class="analysis-panel" hidden>
+        <div class="analysis-header">
+          <h3>獨立循環分析</h3>
+          <button type="button" id="showAllCycles" hidden>顯示全部循環</button>
+        </div>
+        <div class="analysis-summary">
+          <div class="summary-item">總線段數（完成圖形所需）<strong id="totalLines"></strong></div>
+          <div class="summary-item">獨立循環數（需起線次數）<strong id="cycleCount"></strong></div>
+          <div class="summary-item">每個循環包含線段<strong id="linesPerCycle"></strong></div>
+        </div>
+        <div id="cycleList" class="cycle-list"></div>
       </div>
 
       <label class="control-label" for="step">固定跨格數：<b id="k">7</b> 格（上限 <span id="maxK">12</span> 格）</label>
@@ -268,7 +424,7 @@
       <p>
         ① 固定 24 等分，將跨格數從 5 調到 8，中心留白如何改變？<br>
         ② 固定跨 7 格，切換或輸入不同等分數（例如奇數或質數等分），圖形有何差異？<br>
-        ③ 點選任一條弦線並使用「下一條」追蹤繞線順序，觀察何時會提前閉合、何時能一筆繞完所有釘點。
+        ③ 開啟「分析獨立循環」，觀察總共需要幾個循環、每個循環幾條線，才能編織出完整的圖案。
       </p>
       <p>本圖呈現所有釘點的固定跨格連線；若連續繞線提前閉合，需從尚未使用的釘點重新開始。</p>
     </section>
@@ -276,14 +432,27 @@
 
   <script>
     let n = 24;
-    let selectedIdx = null; // 0-based 釘點索引，代表從 (selectedIdx + 1) 連出的弦線
+    let selectedIdx = null;   // 單線模式：0-based 釘點索引
+    let analysisMode = false; // 獨立循環分析模式
+    let focusedCycle = null;  // 分析模式中單獨高亮的循環索引 (0-based)
+
+    const PALETTE = [
+      '#d95f43', '#2f6f9f', '#2e8b57', '#9b59b6',
+      '#d9822b', '#008b8b', '#c0392b', '#3b5998',
+      '#7f8c2a', '#b83b75', '#5d6d7e', '#16a085'
+    ];
 
     const stepInput = document.querySelector('#step');
     const customNInput = document.querySelector('#customN');
     const svg = document.querySelector('#drawing');
+    const analyzeBtn = document.querySelector('#analyzeBtn');
+    const toolbarHint = document.querySelector('#toolbarHint');
     const pathBanner = document.querySelector('#pathBanner');
     const pathText = document.querySelector('#pathText');
     const pathActions = document.querySelector('#pathActions');
+    const analysisPanel = document.querySelector('#analysisPanel');
+    const cycleList = document.querySelector('#cycleList');
+    const showAllCyclesBtn = document.querySelector('#showAllCycles');
 
     const point = (i, r) => [
       180 + r * Math.sin((i * 2 * Math.PI) / n),
@@ -292,11 +461,58 @@
 
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
+    function getCycleColor(idx, total) {
+      if (idx < PALETTE.length) return PALETTE[idx];
+      const hue = Math.round(((idx * 137.508) % 360));
+      return `hsl(${hue}, 65%, 45%)`;
+    }
+
     function formatAngle(deg) {
       return Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(2).replace(/\.?0+$/, '')}°`;
     }
 
+    function computeCycles(divisions, k) {
+      const g = gcd(divisions, k);
+      const isDiameter = k * 2 === divisions;
+      const cycleOfPeg = new Array(divisions);
+      const cycles = [];
+
+      for (let c = 0; c < g; c++) {
+        const pegs = [];
+        let curr = c;
+        do {
+          cycleOfPeg[curr] = c;
+          pegs.push(curr + 1);
+          curr = (curr + k) % divisions;
+        } while (curr !== c);
+        pegs.push(c + 1); // 回到起點形成閉合
+
+        cycles.push({
+          index: c,
+          color: getCycleColor(c, g),
+          startPeg: c + 1,
+          pegs,
+          lineCount: isDiameter ? 1 : pegs.length - 1
+        });
+      }
+
+      return {
+        g,
+        isDiameter,
+        totalLines: isDiameter ? divisions / 2 : divisions,
+        linesPerCycle: isDiameter ? 1 : divisions / g,
+        cycleOfPeg,
+        cycles
+      };
+    }
+
     function updateBanner(k) {
+      if (analysisMode) {
+        pathBanner.hidden = true;
+        return;
+      }
+      pathBanner.hidden = false;
+
       if (selectedIdx === null || selectedIdx >= n) {
         pathBanner.classList.remove('active');
         pathText.textContent = '點擊畫布上的任一條弦線或釘點，即可標示起點與終點方向。';
@@ -316,15 +532,65 @@
       pathActions.hidden = false;
     }
 
+    function updateAnalysisPanel(info) {
+      if (!analysisMode) {
+        analysisPanel.hidden = true;
+        return;
+      }
+      analysisPanel.hidden = false;
+
+      if (focusedCycle !== null && focusedCycle >= info.g) {
+        focusedCycle = null;
+      }
+
+      document.querySelector('#totalLines').textContent =
+        info.isDiameter ? `${info.totalLines} 條（直徑不重複）` : `${info.totalLines} 條`;
+      document.querySelector('#cycleCount').textContent = `${info.g} 個`;
+      document.querySelector('#linesPerCycle').textContent = `${info.linesPerCycle} 條`;
+
+      showAllCyclesBtn.hidden = focusedCycle === null;
+
+      let html = '';
+      for (const cyc of info.cycles) {
+        const isFocused = focusedCycle === cyc.index;
+        const isDimmed = focusedCycle !== null && !isFocused;
+        const cls = `cycle-item${isFocused ? ' focused' : ''}${isDimmed ? ' dimmed' : ''}`;
+        const seqText = info.isDiameter
+          ? `${cyc.pegs[0]} ↔ ${cyc.pegs[1]}（直徑往返）`
+          : cyc.pegs.join(' → ');
+
+        html += `
+          <button type="button" class="${cls}" data-cycle="${cyc.index}">
+            <div class="cycle-item-top">
+              <span class="cycle-title">
+                <span class="color-dot" style="background:${cyc.color}"></span>
+                循環 ${cyc.index + 1}（從 ${cyc.startPeg} 號起線）
+              </span>
+              <span class="cycle-meta">${cyc.lineCount} 條線</span>
+            </div>
+            <div class="cycle-seq">${seqText}</div>
+          </button>
+        `;
+      }
+      cycleList.innerHTML = html;
+    }
+
     function draw() {
       const k = +stepInput.value;
       const r = Math.max(0, 130 * Math.cos((Math.PI * k) / n));
+      const info = computeCycles(n, k);
 
       if (selectedIdx !== null && selectedIdx >= n) {
         selectedIdx = null;
       }
+      if (focusedCycle !== null && focusedCycle >= info.g) {
+        focusedCycle = null;
+      }
 
-      const endIdx = selectedIdx !== null ? (selectedIdx + k) % n : null;
+      analyzeBtn.setAttribute('aria-pressed', analysisMode ? 'true' : 'false');
+      toolbarHint.textContent = analysisMode
+        ? '點擊畫布或下方清單可單獨高亮某一組循環'
+        : '點擊弦線可查看單條路徑，或按「分析獨立循環」以顏色區分各組循環';
 
       let markup = `
         <defs>
@@ -336,69 +602,114 @@
         <circle cx="180" cy="180" r="${r}" fill="#f4efe1" stroke="#c3a16c" stroke-dasharray="4 3" />
       `;
 
-      // 先畫未選取的弦線，避免遮擋高亮線
-      for (let i = 0; i < n; i++) {
-        if (i === selectedIdx) continue;
-        const [x1, y1] = point(i, 130);
-        const [x2, y2] = point(i + k, 130);
-        const opacity = selectedIdx === null ? 0.8 : 0.35;
-        markup += `
-          <g class="chord-group" data-idx="${i}">
-            <line class="chord-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#54877d" stroke-width="1.5" opacity="${opacity}" />
-            <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
-          </g>
-        `;
-      }
+      if (analysisMode) {
+        // 先畫非聚焦循環，再畫聚焦循環（置頂）
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < n; i++) {
+            // 直徑重疊時只畫前半圈 i < n/2，避免半透明疊色失真
+            if (info.isDiameter && i >= n / 2) continue;
 
-      // 選取中的弦線置頂繪製並加上箭頭
-      if (selectedIdx !== null) {
-        const [x1, y1] = point(selectedIdx, 130);
-        const [x2, y2] = point(selectedIdx + k, 130);
-        // 讓箭頭停在終點釘點邊緣前一點，視覺更清楚
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const len = Math.hypot(dx, dy) || 1;
-        const trim = 6;
-        const ax2 = x2 - (dx / len) * trim;
-        const ay2 = y2 - (dy / len) * trim;
+            const cIdx = info.cycleOfPeg[i];
+            const isFocused = focusedCycle === cIdx;
+            if ((pass === 0 && isFocused) || (pass === 1 && !isFocused)) continue;
 
-        markup += `
-          <g class="chord-group" data-idx="${selectedIdx}">
-            <line x1="${x1}" y1="${y1}" x2="${ax2}" y2="${ay2}" stroke="#d95f43" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrow)" />
-            <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
-          </g>
-        `;
+            const [x1, y1] = point(i, 130);
+            const [x2, y2] = point(i + k, 130);
+            const color = info.cycles[cIdx].color;
+            const strokeW = isFocused ? 2.8 : 1.7;
+            const opacity = focusedCycle === null ? 0.88 : (isFocused ? 1 : 0.14);
+
+            markup += `
+              <g class="chord-group" data-idx="${i}" data-cycle="${cIdx}">
+                <line class="chord-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${strokeW}" opacity="${opacity}" />
+                <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
+              </g>
+            `;
+          }
+        }
+      } else {
+        // 單線檢查模式
+        for (let i = 0; i < n; i++) {
+          if (i === selectedIdx) continue;
+          const [x1, y1] = point(i, 130);
+          const [x2, y2] = point(i + k, 130);
+          const opacity = selectedIdx === null ? 0.8 : 0.35;
+          markup += `
+            <g class="chord-group" data-idx="${i}">
+              <line class="chord-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#54877d" stroke-width="1.5" opacity="${opacity}" />
+              <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
+            </g>
+          `;
+        }
+
+        if (selectedIdx !== null) {
+          const [x1, y1] = point(selectedIdx, 130);
+          const [x2, y2] = point(selectedIdx + k, 130);
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const len = Math.hypot(dx, dy) || 1;
+          const ax2 = x2 - (dx / len) * 6;
+          const ay2 = y2 - (dy / len) * 6;
+
+          markup += `
+            <g class="chord-group" data-idx="${selectedIdx}">
+              <line x1="${x1}" y1="${y1}" x2="${ax2}" y2="${ay2}" stroke="#d95f43" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrow)" />
+              <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
+            </g>
+          `;
+        }
       }
 
       // 繪製釘點與編號
       const labelEvery = n > 72 ? 5 : n > 48 ? 2 : 1;
       const fontSize = n > 48 ? 9.5 : n >= 36 ? 10 : 12;
+      const endIdx = !analysisMode && selectedIdx !== null ? (selectedIdx + k) % n : null;
 
       for (let i = 0; i < n; i++) {
         const [px, py] = point(i, 130);
         const [lx, ly] = point(i, 148);
-        const isStart = i === selectedIdx;
-        const isEnd = i === endIdx;
+        const cIdx = info.cycleOfPeg[i];
 
         let dotColor = '#243e39';
         let dotR = n > 60 ? 2 : 2.7;
         let labelColor = '#243e39';
         let labelWeight = 'normal';
+        let forceLabel = false;
 
-        if (isStart) {
-          dotColor = '#d95f43';
-          dotR = 5;
-          labelColor = '#d95f43';
-          labelWeight = 'bold';
-        } else if (isEnd) {
-          dotColor = '#2f6f9f';
-          dotR = 5;
-          labelColor = '#2f6f9f';
-          labelWeight = 'bold';
+        if (analysisMode) {
+          const cycColor = info.cycles[cIdx].color;
+          const isFocused = focusedCycle === cIdx;
+          if (focusedCycle === null || isFocused) {
+            dotColor = cycColor;
+            dotR = isFocused ? 3.8 : (n > 60 ? 2.2 : 3);
+          } else {
+            dotColor = '#cbd5d2';
+            labelColor = '#a3b3ae';
+          }
+          if (isFocused && i + 1 === info.cycles[cIdx].startPeg) {
+            dotR = 5;
+            labelColor = cycColor;
+            labelWeight = 'bold';
+            forceLabel = true;
+          }
+        } else {
+          if (i === selectedIdx) {
+            dotColor = '#d95f43';
+            dotR = 5;
+            labelColor = '#d95f43';
+            labelWeight = 'bold';
+            forceLabel = true;
+          } else if (i === endIdx) {
+            dotColor = '#2f6f9f';
+            dotR = 5;
+            labelColor = '#2f6f9f';
+            labelWeight = 'bold';
+            forceLabel = true;
+          }
         }
 
-        const showLabel = isStart || isEnd || i % labelEvery === 0;
-        markup += `<g class="peg-group" data-idx="${i}">`;
+        const showLabel = forceLabel || i % labelEvery === 0;
+        markup += `<g class="peg-group" data-idx="${i}" data-cycle="${cIdx}">`;
         markup += `<circle cx="${px}" cy="${py}" r="8" fill="transparent" />`;
         markup += `<circle cx="${px}" cy="${py}" r="${dotR}" fill="${dotColor}" />`;
         if (showLabel) {
@@ -414,13 +725,14 @@
       document.querySelector('#maxK').textContent = stepInput.max;
       document.querySelector('#angle').textContent = formatAngle(360 / n);
       document.querySelector('#ratio').textContent = ((100 * r) / 130).toFixed(1) + '%';
-      document.querySelector('#cycle').textContent = n / gcd(n, k) + ' 點';
+      document.querySelector('#cycle').textContent = info.linesPerCycle + (info.isDiameter ? ' 條（2 點往返）' : ' 點');
 
       document.querySelectorAll('[data-n]').forEach((btn) => {
         btn.setAttribute('aria-pressed', +btn.dataset.n === n ? 'true' : 'false');
       });
 
       updateBanner(k);
+      updateAnalysisPanel(info);
     }
 
     function setDivisions(newN) {
@@ -434,12 +746,10 @@
       draw();
     }
 
-    // 預設等分按鈕
     document.querySelectorAll('[data-n]').forEach((btn) => {
       btn.addEventListener('click', () => setDivisions(+btn.dataset.n));
     });
 
-    // 自訂等分輸入
     customNInput.addEventListener('input', () => {
       const val = parseInt(customNInput.value, 10);
       if (!Number.isNaN(val) && val >= 3 && val <= 120) {
@@ -458,16 +768,40 @@
       setDivisions(Number.isNaN(val) ? 24 : val);
     });
 
-    // 點擊弦線或釘點選取路徑
-    svg.addEventListener('click', (e) => {
-      const target = e.target.closest('[data-idx]');
-      if (!target) return;
-      const idx = +target.dataset.idx;
-      selectedIdx = selectedIdx === idx ? null : idx;
+    analyzeBtn.addEventListener('click', () => {
+      analysisMode = !analysisMode;
+      focusedCycle = null;
       draw();
     });
 
-    // 上一條 / 下一條（沿繞線順序前進或後退 k 格）
+    svg.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-idx]');
+      if (!target) return;
+
+      if (analysisMode) {
+        const cIdx = +target.dataset.cycle;
+        focusedCycle = focusedCycle === cIdx ? null : cIdx;
+        draw();
+      } else {
+        const idx = +target.dataset.idx;
+        selectedIdx = selectedIdx === idx ? null : idx;
+        draw();
+      }
+    });
+
+    cycleList.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-cycle]');
+      if (!item) return;
+      const cIdx = +item.dataset.cycle;
+      focusedCycle = focusedCycle === cIdx ? null : cIdx;
+      draw();
+    });
+
+    showAllCyclesBtn.addEventListener('click', () => {
+      focusedCycle = null;
+      draw();
+    });
+
     document.querySelector('#nextStep').addEventListener('click', () => {
       if (selectedIdx === null) return;
       const k = +stepInput.value;
@@ -491,6 +825,8 @@
 
     document.querySelector('#reset').addEventListener('click', () => {
       selectedIdx = null;
+      analysisMode = false;
+      focusedCycle = null;
       stepInput.max = 12;
       stepInput.value = 7;
       setDivisions(24);
