@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>弦線幾何與中心留白實驗</title>
+  <style>
+    :root {
+      --bg: #f5f4ef;
+      --card: #ffffff;
+      --ink: #243e39;
+      --muted: #5b726d;
+      --accent: #426f69;
+      --line: #54877d;
+      --border: #527e76;
+      --inner-fill: #f4efe1;
+      --inner-stroke: #c3a16c;
+      --highlight: #d95f43;
+      --highlight-bg: #fdf1ed;
+      --end-peg: #2f6f9f;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      margin: 0;
+    }
+
+    main {
+      max-width: 780px;
+      margin: auto;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      font-size: clamp(24px, 5vw, 34px);
+      margin: 0 0 6px;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    section {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 16px 0;
+      box-shadow: 0 2px 10px rgba(36, 62, 57, 0.05);
+    }
+
+    .control-label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .divisions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      font: inherit;
+      padding: 8px 15px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: #eef4f2;
+    }
+
+    button[aria-pressed="true"] {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .custom-n-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+      padding: 4px 10px;
+      border: 1px solid #cfdcd9;
+      border-radius: 8px;
+      background: #fafcfb;
+    }
+
+    .custom-n-wrap input[type="number"] {
+      width: 68px;
+      font: inherit;
+      padding: 4px 6px;
+      border: 1px solid #b5c9c4;
+      border-radius: 6px;
+      color: var(--ink);
+      text-align: center;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      max-width: 480px;
+      margin: 8px auto;
+      user-select: none;
+    }
+
+    .chord-group {
+      cursor: pointer;
+    }
+
+    .chord-group:hover .chord-line {
+      stroke: var(--highlight);
+      stroke-width: 2.6;
+      opacity: 1;
+    }
+
+    .peg-group {
+      cursor: pointer;
+    }
+
+    .path-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 12px 0 18px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f3f7f6;
+      border: 1px solid #d7e3e0;
+      font-size: 15px;
+    }
+
+    .path-banner.active {
+      background: var(--highlight-bg);
+      border-color: #f1c3b6;
+    }
+
+    .path-text {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-start, .badge-end {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .badge-start { background: var(--highlight); }
+    .badge-end { background: var(--end-peg); }
+
+    .path-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .path-actions button {
+      padding: 5px 10px;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 6px 0 14px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .stats div {
+      flex: 1;
+      min-width: 150px;
+      padding: 10px 12px;
+      background: #f9fbfa;
+      border-radius: 10px;
+      border: 1px solid #e4ecea;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .stats strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 24px;
+      color: var(--ink);
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 20px;
+    }
+
+    p {
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>弦線幾何與中心留白實驗</h1>
+    <p class="subtitle">數學物理美學｜弦光交織的幾何心靈地圖</p>
+
+    <section>
+      <span class="control-label">圓周等分（預設或自訂 3–120 等分）</span>
+      <div class="divisions-row">
+        <div id="choices">
+          <button type="button" data-n="16">16 等分</button>
+          <button type="button" data-n="24">24 等分</button>
+          <button type="button" data-n="36">36 等分</button>
+        </div>
+        <label class="custom-n-wrap" for="customN">
+          自訂：
+          <input id="customN" type="number" min="3" max="120" value="24" aria-label="自訂圓周等分數">
+          等分
+        </label>
+      </div>
+
+      <svg id="drawing" viewBox="0 0 360 360" role="img" aria-label="圓周弦線排列"></svg>
+
+      <div id="pathBanner" class="path-banner" aria-live="polite">
+        <div id="pathText" class="path-text">點擊畫布上的任一條弦線或釘點，即可標示起點與終點方向。</div>
+        <div id="pathActions" class="path-actions" hidden>
+          <button type="button" id="prevStep">上一條</button>
+          <button type="button" id="nextStep">下一條</button>
+          <button type="button" id="clearSelect">清除</button>
+        </div>
+      </div>
+
+      <label class="control-label" for="step">固定跨格數：<b id="k">7</b> 格（上限 <span id="maxK">12</span> 格）</label>
+      <input id="step" type="range" min="1" max="12" value="7">
+
+      <div class="stats">
+        <div>每等分圓心角<strong id="angle"></strong></div>
+        <div>留白內切圓半徑／外圓半徑<strong id="ratio"></strong></div>
+        <div>連續繞線閉合前經過釘點<strong id="cycle"></strong></div>
+      </div>
+
+      <button type="button" id="reset">重設</button>
+    </section>
+
+    <section>
+      <h2>觀察・預測・探索</h2>
+      <p>
+        ① 固定 24 等分，將跨格數從 5 調到 8，中心留白如何改變？<br>
+        ② 固定跨 7 格，切換或輸入不同等分數（例如奇數或質數等分），圖形有何差異？<br>
+        ③ 點選任一條弦線並使用「下一條」追蹤繞線順序，觀察何時會提前閉合、何時能一筆繞完所有釘點。
+      </p>
+      <p>本圖呈現所有釘點的固定跨格連線；若連續繞線提前閉合，需從尚未使用的釘點重新開始。</p>
+    </section>
+  </main>
+
+  <script>
+    let n = 24;
+    let selectedIdx = null; // 0-based 釘點索引，代表從 (selectedIdx + 1) 連出的弦線
+
+    const stepInput = document.querySelector('#step');
+    const customNInput = document.querySelector('#customN');
+    const svg = document.querySelector('#drawing');
+    const pathBanner = document.querySelector('#pathBanner');
+    const pathText = document.querySelector('#pathText');
+    const pathActions = document.querySelector('#pathActions');
+
+    const point = (i, r) => [
+      180 + r * Math.sin((i * 2 * Math.PI) / n),
+      180 - r * Math.cos((i * 2 * Math.PI) / n)
+    ];
+
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+    function formatAngle(deg) {
+      return Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(2).replace(/\.?0+$/, '')}°`;
+    }
+
+    function updateBanner(k) {
+      if (selectedIdx === null || selectedIdx >= n) {
+        pathBanner.classList.remove('active');
+        pathText.textContent = '點擊畫布上的任一條弦線或釘點，即可標示起點與終點方向。';
+        pathActions.hidden = true;
+        return;
+      }
+
+      const fromPeg = selectedIdx + 1;
+      const toPeg = ((selectedIdx + k) % n) + 1;
+      pathBanner.classList.add('active');
+      pathText.innerHTML =
+        `<span>目前路徑：</span>` +
+        `<span class="badge-start">起點 ${fromPeg} 號</span>` +
+        `<span>➔</span>` +
+        `<span class="badge-end">終點 ${toPeg} 號</span>` +
+        `<span>（順時針跨 ${k} 格）</span>`;
+      pathActions.hidden = false;
+    }
+
+    function draw() {
+      const k = +stepInput.value;
+      const r = Math.max(0, 130 * Math.cos((Math.PI * k) / n));
+
+      if (selectedIdx !== null && selectedIdx >= n) {
+        selectedIdx = null;
+      }
+
+      const endIdx = selectedIdx !== null ? (selectedIdx + k) % n : null;
+
+      let markup = `
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d95f43" />
+          </marker>
+        </defs>
+        <circle cx="180" cy="180" r="130" fill="none" stroke="#c4d0ca" />
+        <circle cx="180" cy="180" r="${r}" fill="#f4efe1" stroke="#c3a16c" stroke-dasharray="4 3" />
+      `;
+
+      // 先畫未選取的弦線，避免遮擋高亮線
+      for (let i = 0; i < n; i++) {
+        if (i === selectedIdx) continue;
+        const [x1, y1] = point(i, 130);
+        const [x2, y2] = point(i + k, 130);
+        const opacity = selectedIdx === null ? 0.8 : 0.35;
+        markup += `
+          <g class="chord-group" data-idx="${i}">
+            <line class="chord-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#54877d" stroke-width="1.5" opacity="${opacity}" />
+            <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
+          </g>
+        `;
+      }
+
+      // 選取中的弦線置頂繪製並加上箭頭
+      if (selectedIdx !== null) {
+        const [x1, y1] = point(selectedIdx, 130);
+        const [x2, y2] = point(selectedIdx + k, 130);
+        // 讓箭頭停在終點釘點邊緣前一點，視覺更清楚
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const trim = 6;
+        const ax2 = x2 - (dx / len) * trim;
+        const ay2 = y2 - (dy / len) * trim;
+
+        markup += `
+          <g class="chord-group" data-idx="${selectedIdx}">
+            <line x1="${x1}" y1="${y1}" x2="${ax2}" y2="${ay2}" stroke="#d95f43" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrow)" />
+            <line class="chord-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" />
+          </g>
+        `;
+      }
+
+      // 繪製釘點與編號
+      const labelEvery = n > 72 ? 5 : n > 48 ? 2 : 1;
+      const fontSize = n > 48 ? 9.5 : n >= 36 ? 10 : 12;
+
+      for (let i = 0; i < n; i++) {
+        const [px, py] = point(i, 130);
+        const [lx, ly] = point(i, 148);
+        const isStart = i === selectedIdx;
+        const isEnd = i === endIdx;
+
+        let dotColor = '#243e39';
+        let dotR = n > 60 ? 2 : 2.7;
+        let labelColor = '#243e39';
+        let labelWeight = 'normal';
+
+        if (isStart) {
+          dotColor = '#d95f43';
+          dotR = 5;
+          labelColor = '#d95f43';
+          labelWeight = 'bold';
+        } else if (isEnd) {
+          dotColor = '#2f6f9f';
+          dotR = 5;
+          labelColor = '#2f6f9f';
+          labelWeight = 'bold';
+        }
+
+        const showLabel = isStart || isEnd || i % labelEvery === 0;
+        markup += `<g class="peg-group" data-idx="${i}">`;
+        markup += `<circle cx="${px}" cy="${py}" r="8" fill="transparent" />`;
+        markup += `<circle cx="${px}" cy="${py}" r="${dotR}" fill="${dotColor}" />`;
+        if (showLabel) {
+          markup += `<text x="${lx}" y="${ly}" dominant-baseline="middle" text-anchor="middle" font-size="${fontSize}" font-weight="${labelWeight}" fill="${labelColor}">${i + 1}</text>`;
+        }
+        markup += `</g>`;
+      }
+
+      svg.innerHTML = markup;
+
+      // 更新數據與控制項
+      document.querySelector('#k').textContent = k;
+      document.querySelector('#maxK').textContent = stepInput.max;
+      document.querySelector('#angle').textContent = formatAngle(360 / n);
+      document.querySelector('#ratio').textContent = ((100 * r) / 130).toFixed(1) + '%';
+      document.querySelector('#cycle').textContent = n / gcd(n, k) + ' 點';
+
+      document.querySelectorAll('[data-n]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', +btn.dataset.n === n ? 'true' : 'false');
+      });
+
+      updateBanner(k);
+    }
+
+    function setDivisions(newN) {
+      n = Math.min(120, Math.max(3, Math.round(newN)));
+      customNInput.value = n;
+      const maxStep = Math.floor(n / 2);
+      stepInput.max = maxStep;
+      if (+stepInput.value > maxStep) {
+        stepInput.value = maxStep;
+      }
+      draw();
+    }
+
+    // 預設等分按鈕
+    document.querySelectorAll('[data-n]').forEach((btn) => {
+      btn.addEventListener('click', () => setDivisions(+btn.dataset.n));
+    });
+
+    // 自訂等分輸入
+    customNInput.addEventListener('input', () => {
+      const val = parseInt(customNInput.value, 10);
+      if (!Number.isNaN(val) && val >= 3 && val <= 120) {
+        n = val;
+        const maxStep = Math.floor(n / 2);
+        stepInput.max = maxStep;
+        if (+stepInput.value > maxStep) {
+          stepInput.value = maxStep;
+        }
+        draw();
+      }
+    });
+
+    customNInput.addEventListener('change', () => {
+      const val = parseInt(customNInput.value, 10);
+      setDivisions(Number.isNaN(val) ? 24 : val);
+    });
+
+    // 點擊弦線或釘點選取路徑
+    svg.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-idx]');
+      if (!target) return;
+      const idx = +target.dataset.idx;
+      selectedIdx = selectedIdx === idx ? null : idx;
+      draw();
+    });
+
+    // 上一條 / 下一條（沿繞線順序前進或後退 k 格）
+    document.querySelector('#nextStep').addEventListener('click', () => {
+      if (selectedIdx === null) return;
+      const k = +stepInput.value;
+      selectedIdx = (selectedIdx + k) % n;
+      draw();
+    });
+
+    document.querySelector('#prevStep').addEventListener('click', () => {
+      if (selectedIdx === null) return;
+      const k = +stepInput.value;
+      selectedIdx = (selectedIdx - k + n) % n;
+      draw();
+    });
+
+    document.querySelector('#clearSelect').addEventListener('click', () => {
+      selectedIdx = null;
+      draw();
+    });
+
+    stepInput.addEventListener('input', draw);
+
+    document.querySelector('#reset').addEventListener('click', () => {
+      selectedIdx = null;
+      stepInput.max = 12;
+      stepInput.value = 7;
+      setDivisions(24);
+    });
+
+    draw();
+  </script>
+</body>
+</html>
